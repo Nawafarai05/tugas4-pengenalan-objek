@@ -1,0 +1,27 @@
+[project]
+name = "tugas4-pengenalan-objek"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { email = "19623217@std.stei.itb.ac.id" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.4.6",
+    "opencv-python>=5.1.0.95",
+    "pandas>=3.1.2",
+    "pillow>=13.0.0",
+    "pyyaml>=6.0.4",
+    "scikit-image>=0.26.0",
+    "scikit-learn>=1.9.1",
+    "seaborn>=0.13.2",
+    "ultralytics>=8.4.233",
+]
+
+[project.scripts]
+tugas4-pengenalan-objek = "tugas4_pengenalan_objek:main"
+
+[tool.uv]
+package = false

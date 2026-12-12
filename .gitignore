@@ -1,0 +1,11 @@
+# Lingkungan Python & Editor
+.venv/
+.venv-1/
+__pycache__/
+*.py[cod]
+.vscode/
+
+# Dataset & artefak mentah hasil training
+dataset/
+runs/
+yolo11n.pt
