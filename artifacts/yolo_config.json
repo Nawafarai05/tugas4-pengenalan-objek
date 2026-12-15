@@ -1,6 +1,6 @@
 {
   "rps": {
-    "weights": "artifacts\\rps_yolo_best.pt",
+    "weights": "artifacts/rps_yolo_best.pt",
     "epochs": 20,
     "imgsz": 416,
     "conf_threshold": 0.15,
@@ -8,7 +8,7 @@
     "val_accuracy": 97.83
   },
   "cards": {
-    "weights": "artifacts\\cards_yolo_best.pt",
+    "weights": "artifacts/cards_yolo_best.pt",
     "epochs": 10,
     "imgsz": 416,
     "conf_threshold": 0.15,

@@ -17,7 +17,8 @@ class YOLODetector:
         self.conf_threshold = conf_threshold
         self.iou_threshold = iou_threshold
 
-    def predict(self, image_bgr: np.ndarray, draw_all: bool = False) -> dict:
+    # annotate=False: lewati penggambaran bbox, dipakai evaluate_all.py agar waktu yang diukur setara dengan metode klasik
+    def predict(self, image_bgr: np.ndarray, draw_all: bool = False, annotate: bool = True) -> dict:
         results = self.model.predict(
             source=image_bgr,
             conf=self.conf_threshold,
@@ -44,8 +45,8 @@ class YOLODetector:
         # urutkan dari confidence lvl tertinggi ke terendah
         detections.sort(key=lambda d: d["confidence"], reverse=True)
 
-        annotated = image_bgr.copy()
-        to_draw = detections if draw_all else detections[:1]
+        annotated = image_bgr.copy() if annotate else None
+        to_draw = (detections if draw_all else detections[:1]) if annotate else []
         for det in to_draw:
             x1, y1, x2, y2 = det["bbox"]
             text = f"{det['label']} {det['confidence']:.2f}"

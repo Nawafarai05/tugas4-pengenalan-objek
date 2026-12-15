@@ -29,7 +29,9 @@ def tune_confidence_on_val(weights_path: Path, dataset_dir: Path) -> tuple[float
     best_conf = 0.25
     best_acc = -1.0
 
-    for conf in (0.15, 0.25, 0.35, 0.50):
+    # grid ditambah 0.05 & 0.10 agar pilihan tidak mentok di batas bawah;
+    # pakai >= supaya kalau akurasi seri dipilih threshold tertinggi (lebih sedikit false positive)
+    for conf in (0.05, 0.10, 0.15, 0.25, 0.35, 0.50):
         detector = YOLODetector(weights_path, conf_threshold=conf, iou_threshold=0.45)
         correct = 0
         for img_path in val_imgs:
@@ -40,7 +42,7 @@ def tune_confidence_on_val(weights_path: Path, dataset_dir: Path) -> tuple[float
                 correct+=1
         acc = correct / max(1, len(val_imgs))
         print(f"[Val Tuning] conf={conf:.2f} -> Akurasi: {correct}/{len(val_imgs)} ({acc * 100:.2f}%)")
-        if acc > best_acc:
+        if acc >= best_acc:
             best_acc = acc
             best_conf = conf
 
@@ -86,7 +88,7 @@ def train_task(task_name: str, data_yaml: Path, out_weights: Path, use_gpu: bool
     best_conf, best_val_acc = tune_confidence_on_val(out_weights, data_yaml.parent)
 
     return {
-        "weights": str(out_weights),
+        "weights": out_weights.as_posix(),  # pakai '/' agar config bisa dibaca di Linux/macOS juga
         "epochs": epochs,
         "imgsz": imgsz,
         "conf_threshold": best_conf,

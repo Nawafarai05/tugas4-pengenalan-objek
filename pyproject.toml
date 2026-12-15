@@ -1,7 +1,7 @@
 [project]
 name = "tugas4-pengenalan-objek"
 version = "0.1.0"
-description = "Add your description here"
+description = "Pengenalan gestur batu-gunting-kertas dan kartu remi dengan metode klasik dan YOLO (Tugas 4 IF4073)"
 readme = "README.md"
 authors = [
     { email = "19623217@std.stei.itb.ac.id" }
@@ -20,8 +20,6 @@ dependencies = [
     "ultralytics>=8.4.233",
 ]
 
-[project.scripts]
-tugas4-pengenalan-objek = "tugas4_pengenalan_objek:main"
-
+# [project.scripts] dihapus: modul tugas4_pengenalan_objek tidak ada dan package = false, program dijalankan via uv run python src/gui.py
 [tool.uv]
 package = false

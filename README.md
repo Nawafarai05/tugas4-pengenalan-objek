@@ -30,7 +30,9 @@ tugas4-pengenalan-objek/
 │   ├── train_cards.py
 │   ├── train_yolo.py
 │   └── evaluate_all.py
-├── custom_test/              # Sampel citra/video uji mandiri di luar dataset wajib
+├── custom_test/              # Sampel citra/video uji mandiri di luar dataset wajib (lihat custom_test/README.md)
+├── results/                  # Keluaran evaluate_all.py: summary, confusion matrix, contoh prediksi
+├── dataset/                  # Dataset wajib hasil ekstrak (tidak di-commit, lihat bagian evaluasi)
 ├── pyproject.toml            # Daftar dependensi proyek
 ├── uv.lock                   # Lockfile versi paket Python
 └── README.md
@@ -102,7 +104,7 @@ uv run python src/gui.py
 
 ## Menjalankan Skrip Evaluasi & Pelatihan Ulang (Opsional)
 
-Jika ingin menjalankan pengujian massal pada seluruh `test` set dataset wajib, ekstrak terlebih dahulu `IF4073-Tugas4-Dataset.zip` ke dalam folder `dataset/` sehingga strukturnya menjadi:
+Jika ingin menjalankan pengujian massal pada seluruh `test` set dataset wajib, ekstrak terlebih dahulu `IF4073-Tugas4-Dataset.zip` di *root* proyek lalu ganti nama folder `IF4073-Tugas4-Dataset/` menjadi `dataset/` sehingga strukturnya menjadi:
 * `dataset/rock-paper-scissors/` (`train/`, `valid/`, `test/`, `data.yaml`)
 * `dataset/playing-cards/` (`train/`, `valid/`, `test/`, `data.yaml`)
 
@@ -118,6 +120,13 @@ uv run python scripts/train_cards.py
 # Melatih ulang model YOLO (opsional)
 uv run python scripts/train_yolo.py
 
-# Menjalankan evaluasi seluruh metrik test set (Accuracy, Macro F1, Confusion Matrix, mAP)
+# Menjalankan evaluasi seluruh metrik test set (Accuracy, Macro F1, Confusion Matrix, waktu, mAP)
 uv run python scripts/evaluate_all.py
+
+# Evaluasi citra uji mandiri di custom_test/ (dilaporkan terpisah)
+uv run python scripts/evaluate_all.py --source custom
 ```
+
+Semua skrip memakai path relatif, jadi jalankan dari *root* proyek. Hasil evaluasi tersimpan di `results/test/` (atau `results/custom/`):
+`summary.csv`/`summary.json` (tabel perbandingan + info perangkat), `predictions_<task>_<metode>.csv`,
+`confusion_<task>_<metode>.png`, dan `examples/<task>_<metode>/` berisi contoh `benar_*`, `salah_*`, serta `gagal_deteksi_*`.

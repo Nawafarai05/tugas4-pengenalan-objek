@@ -75,7 +75,7 @@ def main():
             y_train.append(cls_id)
 
             crop_flip = cv2.flip(crop, 1)
-            x_train.append(extract_roi_features(cv2.flip(crop, 1)))
+            x_train.append(extract_roi_features(crop_flip))  # pakai variabel crop_flip (sebelumnya flip dihitung 2x)
             y_train.append(cls_id)
 
         # sample negatif dari proposaldengan IoU < 0.15
