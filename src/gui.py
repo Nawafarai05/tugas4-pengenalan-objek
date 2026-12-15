@@ -76,7 +76,7 @@ class ObjectRecognitionApp:
 
         self.yolo_cfg = yolo_cfg
         self.rps_classical = ClassicalRPSRecognizer(ARTIFACTS_DIR / "rps_classical.joblib")
-        self.cards_classical = ClassicalCardRecognizer(ARTIFACTS_DIR / "cards_templates.joblib")
+        self.cards_classical = ClassicalCardRecognizer(ARTIFACTS_DIR / "cards_classical.joblib")
         self.rps_yolo = YOLODetector(
             yolo_cfg["rps"]["weights"],
             conf_threshold=yolo_cfg["rps"]["conf_threshold"],

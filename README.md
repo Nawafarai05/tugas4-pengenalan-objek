@@ -5,7 +5,11 @@ Aplikasi berbasis GUI Python untuk melakukan pengenalan objek pada dua permasala
 1. **Gestur Batu, Gunting, dan Kertas (*Rock-Paper-Scissors*)** — 3 kelas (`paper`, `rock`, `scissors`).
 2. **Kartu Remi (*Playing Cards*)** — 52 kelas kartu standar (`10C`, `AH`, `KS`, dll.).
 
-Setiap permasalahan dapat dijalankan menggunakan **Metode Klasik** (segmentasi/kontur, HOG, LBP, warna YCrCb, *perspective warp*, dan *template matching*) maupun **Deep Learning (YOLO11n)**, serta dilengkapi fitur deteksi **Real-Time Webcam** berbasis YOLO.
+Setiap permasalahan dapat dijalankan menggunakan **Metode Klasik** maupun **Deep Learning (YOLO11n)**, serta dilengkapi fitur deteksi **Real-Time Webcam** berbasis YOLO.
+
+Metode klasik yang dipakai:
+* **Gestur RPS** — *sliding window* multi-skala (disaring warna kulit YCrCb), detektor tangan HOG + LinearSVC dengan *hard negative mining*, verifikasi kandidat dengan RBF-SVM, lalu klasifikasi gestur HOG + RBF-SVM.
+* **Kartu remi** — segmentasi area putih + tepi Canny, pemilihan kontur berdasarkan rasio & kerapian persegi panjang, *perspective warp* ke posisi potrait, lalu HOG pojok indeks + HOG seluruh kartu + warna tinta, diklasifikasi LinearSVC 52 kelas (kedua pojok kartu dipakai).
 
 ---
 
@@ -15,7 +19,7 @@ Setiap permasalahan dapat dijalankan menggunakan **Metode Klasik** (segmentasi/k
 tugas4-pengenalan-objek/
 ├── artifacts/                # Model terlatih & artefak siap pakai (tanpa perlu training ulang)
 │   ├── rps_classical.joblib
-│   ├── cards_templates.joblib
+│   ├── cards_classical.joblib
 │   ├── rps_yolo_best.pt
 │   ├── cards_yolo_best.pt
 │   └── yolo_config.json
@@ -46,10 +50,10 @@ tugas4-pengenalan-objek/
 * **Python:** Versi `3.11` (otomatis dikelola oleh `uv`)
 * **Package Manager:** [`uv`](https://docs.astral.sh/uv/)
 * **Library Utama:**
-  * `opencv-python` (pengolahan citra, morfologi, *perspective transform*, *template matching*, akses kamera)
+  * `opencv-python` (pengolahan citra, morfologi, deteksi tepi, *perspective transform*, akses kamera)
   * `numpy` (komputasi matriks dan array citra)
-  * `scikit-image` (ekstraksi fitur HOG dan LBP)
-  * `scikit-learn` (klasifikasi LinearSVC terkalibrasi & *feature scaling*)
+  * `scikit-image` (ekstraksi & visualisasi fitur HOG)
+  * `scikit-learn` (klasifikasi LinearSVC & RBF-SVM, *feature scaling*)
   * `ultralytics` (inferensi dan evaluasi model deteksi objek `YOLO11n`)
   * `pillow`, `matplotlib`, `seaborn`, `pandas`, `pyyaml` (visualisasi GUI dan evaluasi metrik)
 
@@ -92,7 +96,7 @@ uv run python src/gui.py
 1. **Tab 1 — Pengenalan Citra (Klasik vs YOLO):**
    * Klik **Pilih Citra...** untuk memuat gambar gestur tangan atau kartu remi (`.jpg`, `.png`, dll.).
    * Pilih **Permasalahan** (`rps` untuk batu-gunting-kertas atau `cards` untuk kartu remi) dan **Metode** (`classical` atau `yolo`).
-   * Aplikasi akan menampilkan citra asli, hasil pemrosesan antara (masker segmentasi + visualisasi HOG untuk gestur; kartu hasil *perspective warp* + ekstraksi simbol untuk kartu remi), hasil deteksi beserta *bounding box*, label kelas, *confidence score*, dan waktu pemrosesan (`ms`).
+   * Aplikasi akan menampilkan citra asli, hasil pemrosesan antara (masker kulit + kandidat jendela + visualisasi HOG untuk gestur; kontur kartu, hasil *perspective warp*, dan visualisasi HOG pojok & seluruh kartu untuk kartu remi), hasil deteksi beserta *bounding box*, label kelas, *confidence score*, dan waktu pemrosesan (`ms`).
    * Klik **Simpan Hasil PNG** untuk menyimpan gabungan ketiga panel visualisasi ke folder `custom_test/`.
 
 2. **Tab 2 — Deteksi Real-Time Webcam (YOLO Bonus):**

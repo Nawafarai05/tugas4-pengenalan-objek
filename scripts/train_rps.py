@@ -1,30 +1,34 @@
 import sys
+import time
 from pathlib import Path
 import cv2
 import joblib
 import numpy as np
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.svm import LinearSVC
-from sklearn.calibration import CalibratedClassifierCV
+from sklearn.svm import SVC, LinearSVC
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from src.classical_rps import (
+    DET_SIZE,
+    GEST_SIZE,
     RPS_CLASSES,
     ClassicalRPSRecognizer,
     compute_iou,
-    extract_roi_features,
-    generate_proposals,
+    extract_window_features,
     get_skin_mask,
+    refine_boxes,
     resize,
+    sliding_windows,
 )
 
 DATASET_DIR = Path("dataset/rock-paper-scissors")
 ARTIFACT_PATH = Path("artifacts/rps_classical.joblib")
+TOP_K = 10
+rng = np.random.default_rng(42)
 
 def parse_yolo_box(label_path: Path, img_w: int, img_h: int) -> tuple[int, tuple[int, int, int, int]]:
-    line = label_path.read_text(encoding = "utf-8").strip().splitlines()[0]
-    parts = line.split()
+    parts = label_path.read_text(encoding="utf-8").strip().splitlines()[0].split()
     cls_id = int(parts[0])
     cx, cy, bw, bh = map(float, parts[1:5])
     x1 = max(0, int((cx-bw/2.0)*img_w))
@@ -33,110 +37,112 @@ def parse_yolo_box(label_path: Path, img_w: int, img_h: int) -> tuple[int, tuple
     y2 = min(img_h, int((cy+bh/2.0)*img_h))
     return cls_id, (x1, y1, x2, y2)
 
-def build_classifier():
-    base_svm = LinearSVC(C = 0.05, class_weight = "balanced", max_iter = 3000, random_state = 42)
-    return Pipeline([
-        ("scaler", StandardScaler()),
-        ("svm", CalibratedClassifierCV(estimator = base_svm, cv = 3)),
-    ])
+def jitter_boxes(box, H, W, n, min_iou=0.6):
+    # augmentasi posisi/skala kotak GT (hanya train) agar classifier tahan terhadap lokalisasi yang tidak presisi
+    x1, y1, x2, y2 = box
+    bw, bh = x2-x1, y2-y1
+    out = []
+    while len(out) < n:
+        dx, dy = rng.normal(0, 0.08, 2)*(bw, bh)
+        sw, sh = np.exp(rng.normal(0, 0.1, 2))
+        cx, cy = (x1+x2)/2+dx, (y1+y2)/2+dy
+        b = (int(max(0, cx-bw*sw/2)), int(max(0, cy-bh*sh/2)), int(min(W, cx+bw*sw/2)), int(min(H, cy+bh*sh/2)))
+        if b[2]-b[0] > 8 and b[3]-b[1] > 8 and compute_iou(b, box) > min_iou:
+            out.append(b)
+    return out
+
+def load_split(split: str):
+    items = []
+    for img_path in sorted((DATASET_DIR/split/"images").glob("*.*")):
+        img, _ = resize(cv2.imread(str(img_path)))
+        H, W = img.shape[:2]
+        cls_id, box = parse_yolo_box(DATASET_DIR/split/"labels"/f"{img_path.stem}.txt", W, H)
+        items.append((cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), get_skin_mask(img), cls_id, box))
+    return items
 
 def main():
-    train_img_dir = DATASET_DIR/"train"/"images"
-    train_lbl_dir = DATASET_DIR/"train"/"labels"
+    t0 = time.perf_counter()
+    train = load_split("train")
+    print(f"Memuat {len(train)} citra latih RPS")
 
-    x_train, y_train = [], []
-    cached_train_items = []
-    rng = np.random.default_rng(42)
+    # 1) classifier gestur (3 kelas) dari kotak GT + jitter + flip
+    xg, yg = [], []
+    for gray, skin, cls_id, box in train:
+        H, W = gray.shape
+        boxes = [box]+jitter_boxes(box, H, W, 4)
+        for flip in (False, True):
+            xg.append(extract_window_features(gray, skin, boxes, GEST_SIZE, flip))
+            yg += [cls_id]*len(boxes)
+    gesture = Pipeline([("scaler", StandardScaler()), ("svm", SVC(C=3, gamma="scale"))]).fit(np.vstack(xg), yg)
+    print(f"Classifier gestur selesai ({time.perf_counter()-t0:.0f} dtk)")
 
-    img_paths = sorted(train_img_dir.glob("*.*"))
-    print(f"Mengekstrak fitur dari {len(img_paths)} citra latih RPS...")
+    # 2) detektor tangan linear: positif = GT (+jitter, flip), negatif = jendela acak dengan IoU < 0.3
+    xd, yd, neg_cache = [], [], []
+    for gray, skin, cls_id, box in train:
+        H, W = gray.shape
+        boxes = [box]+jitter_boxes(box, H, W, 3)
+        for flip in (False, True):
+            xd.append(extract_window_features(gray, skin, boxes, DET_SIZE, flip))
+            yd += [1]*len(boxes)
+        negs = [b for b in sliding_windows(H, W, skin) if compute_iou(b, box) < 0.3]
+        neg_cache.append((gray, skin, negs))
+        if negs:
+            pick = [negs[i] for i in rng.choice(len(negs), min(15, len(negs)), replace=False)]
+            xd.append(extract_window_features(gray, skin, pick, DET_SIZE))
+            yd += [0]*len(pick)
 
-    for img_path in img_paths:
-        lbl_path = train_lbl_dir/f"{img_path.stem}.txt"
-        if not lbl_path.exists():
-            continue
+    def make_detector():
+        return Pipeline([("scaler", StandardScaler()), ("svm", LinearSVC(C=0.01, max_iter=5000, random_state=42))])
 
-        img = cv2.imread(str(img_path))
-        resized, _ = resize(img, target_width = 480)
-        h, w = resized.shape[:2]
+    detector = make_detector().fit(np.vstack(xd), yd)
+    # hard negative mining 2 putaran: jendela non-tangan yang skornya tinggi ditambahkan sebagai negatif
+    for rnd in range(2):
+        added = 0
+        for gray, skin, negs in neg_cache:
+            if not negs:
+                continue
+            feats = extract_window_features(gray, skin, negs, DET_SIZE)
+            scores = detector.decision_function(feats)
+            top = [i for i in np.argsort(scores)[::-1][:5] if scores[i] > -0.5]
+            if top:
+                xd.append(feats[top])
+                yd += [0]*len(top)
+                added += len(top)
+        detector = make_detector().fit(np.vstack(xd), yd)
+        print(f"Hard negative mining putaran {rnd+1}: +{added} negatif ({time.perf_counter()-t0:.0f} dtk)")
 
-        cls_id, gt_box = parse_yolo_box(lbl_path, w, h)
-        gx1, gy1, gx2, gy2 = gt_box
-        
-        # sample positif dan augmentasi flip horizontal, khusus train set
-        pad_x = int(0.10*(gx2-gx1))
-        pad_y = int(0.10*(gy2-gy1))
-        px1, py1 = max(0, gx1-pad_x), max(0, gy1-pad_y)
-        px2, py2 = min(w, gx2+pad_x), min(h, gy2+pad_y)
-        crop = resized[py1:py2, px1:px2]
+    # 3) verifier RBF-SVM: dilatih dari 10 kandidat teratas detektor (kasus yang membingungkan detektor linear)
+    xv, yv = [], []
+    for gray, skin, cls_id, box in train:
+        H, W = gray.shape
+        windows = sliding_windows(H, W, skin) or [(0, 0, W, H)]
+        scores = detector.decision_function(extract_window_features(gray, skin, windows, DET_SIZE))
+        cand = [windows[i] for i in np.argsort(scores)[::-1][:TOP_K]]
+        cand += refine_boxes(cand[0], H, W)[::9]
+        pos = [box]+jitter_boxes(box, H, W, 3)+[b for b in cand if compute_iou(b, box) >= 0.55]
+        neg = [b for b in cand if compute_iou(b, box) < 0.3]
+        xv.append(extract_window_features(gray, skin, pos, GEST_SIZE))
+        yv += [1]*len(pos)
+        if neg:
+            xv.append(extract_window_features(gray, skin, neg, GEST_SIZE))
+            yv += [0]*len(neg)
+    verifier = Pipeline([("scaler", StandardScaler()), ("svm", SVC(C=3, gamma="scale"))]).fit(np.vstack(xv), yv)
+    print(f"Verifier selesai ({time.perf_counter()-t0:.0f} dtk)")
 
-        if crop.size > 0:
-            x_train.append(extract_roi_features(crop))
-            y_train.append(cls_id)
-
-            crop_flip = cv2.flip(crop, 1)
-            x_train.append(extract_roi_features(crop_flip))  # pakai variabel crop_flip (sebelumnya flip dihitung 2x)
-            y_train.append(cls_id)
-
-        # sample negatif dari proposaldengan IoU < 0.15
-        skin_mask = get_skin_mask(resized)
-        proposals = generate_proposals(resized, skin_mask)
-        neg_candidates = [b for b in proposals if compute_iou(b, gt_box) < 0.15][:12]
-
-        if neg_candidates:
-            chosen = rng.choice(len(neg_candidates), size = min(4, len(neg_candidates)), replace = False)
-            for idx in chosen:
-                nx1, ny1, nx2, ny2 = neg_candidates[int(idx)]
-                x_train.append(extract_roi_features(resized[ny1:ny2, nx1:nx2]))
-                y_train.append(3)
-            
-        cached_train_items.append((resized, gt_box, neg_candidates))
-
-    print("Melatih model tahap 1 & melakukan Hard Negative Mining...")
-    clf = build_classifier()
-    clf.fit(np.array(x_train, dtype = np.float32), np.array(y_train, dtype = np.int64))
-
-    hard_negs_added = 0
-    for resized, gt_box, neg_candidates in cached_train_items:
-        if not neg_candidates:
-            continue
-        feats = np.array([extract_roi_features(resized[y1:y2, x1:x2]) for (x1, y1, x2, y2) in neg_candidates])
-        probs = clf.predict_proba(feats)
-        scores = np.max(probs[:, :3] * (1.0 - probs[:, 3:4]), axis = 1)
-        top_hard = np.argsort(scores)[::-1][:2]
-        for idx in top_hard:
-            if scores[idx] > 0.25:
-                nx1, ny1, nx2, ny2 = neg_candidates[int(idx)]
-                x_train.append(extract_roi_features(resized[ny1:ny2, nx1:nx2]))
-                y_train.append(3)
-                hard_negs_added += 1
-
-    print(f"Menambahkan {hard_negs_added} hard negatives, melatih ulang model final...")
-    clf = build_classifier()
-    clf.fit(np.array(x_train, dtype = np.float32), np.array(y_train, dtype = np.int64))
-
-    ARTIFACT_PATH.parent.mkdir(parents = True, exist_ok = True)
-    joblib.dump(clf, ARTIFACT_PATH)
+    ARTIFACT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump({"detector": detector, "verifier": verifier, "gesture": gesture, "top_k": TOP_K}, ARTIFACT_PATH)
     print(f"Model disimpan ke {ARTIFACT_PATH}")
 
-    # evaluasi pada validation set
+    # evaluasi pada validation set (pemilihan metode/parameter hanya berdasarkan valid)
     recognizer = ClassicalRPSRecognizer(ARTIFACT_PATH)
-    val_img_dir = DATASET_DIR/"valid"/"images"
-    val_lbl_dir = DATASET_DIR/"valid"/"labels"
-
     correct, total = 0, 0
-    for img_path in sorted(val_img_dir.glob("*.*")):
-        lbl_path = val_lbl_dir/f"{img_path.stem}.txt"
+    for img_path in sorted((DATASET_DIR/"valid"/"images").glob("*.*")):
         img = cv2.imread(str(img_path))
-        gt_cls_id, _ = parse_yolo_box(lbl_path, img.shape[1], img.shape[0])
-        gt_label = RPS_CLASSES[gt_cls_id]
-
-        res = recognizer.predict(img, build_visuals = False)
-        if res["label"] == gt_label:
-            correct += 1
+        gt_cls_id, _ = parse_yolo_box(DATASET_DIR/"valid"/"labels"/f"{img_path.stem}.txt", img.shape[1], img.shape[0])
+        correct += recognizer.predict(img)["label"] == RPS_CLASSES[gt_cls_id]
         total += 1
 
-    print(f"Akurasi Validation Set RPS ({total} citra): {correct}/{total} ({correct/total*100: .2f}%)")
+    print(f"Akurasi Validation Set RPS ({total} citra): {correct}/{total} ({correct/total*100:.2f}%)")
 
 if __name__ == "__main__":
     main()

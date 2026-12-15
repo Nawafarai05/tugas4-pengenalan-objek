@@ -38,7 +38,7 @@ IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 TASKS = {
     "rps": {"folder": "rock-paper-scissors", "classes": RPS_CLASSES, "classical": "rps_classical.joblib"},
-    "cards": {"folder": "playing-cards", "classes": ALL_52_CLASSES, "classical": "cards_templates.joblib"},
+    "cards": {"folder": "playing-cards", "classes": ALL_52_CLASSES, "classical": "cards_classical.joblib"},
 }
 
 
