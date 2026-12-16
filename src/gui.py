@@ -62,6 +62,7 @@ class ObjectRecognitionApp:
         self.cap: cv2.VideoCapture | None = None
         self.webcam_running = False
         self.last_webcam_frame: np.ndarray | None = None
+        self.last_webcam_raw: np.ndarray | None = None  # frame asli tanpa anotasi, untuk disimpan bersama snapshot
 
         self._load_models()
         self._build_ui()
@@ -329,6 +330,11 @@ class ObjectRecognitionApp:
 
         ttk.Button(top, text="Ambil Snapshot", command=self._snap_webcam).grid(row=0, column=8, padx=8)
 
+        # kondisi uji (mis. "redup", "miring45", "jauh") ikut jadi nama file snapshot, memudahkan dokumentasi bonus
+        ttk.Label(top, text="Kondisi uji:").grid(row=1, column=0, padx=4, pady=(8, 0), sticky="e")
+        self.cam_cond_var = tk.StringVar(value="normal")
+        ttk.Entry(top, textvariable=self.cam_cond_var, width=26).grid(row=1, column=1, padx=4, pady=(8, 0), sticky="w")
+
         self.lbl_cam_status = ttk.Label(
             self.tab_webcam,
             text="Status Kamera: Nonaktif | Tekan 'Mulai Kamera' untuk deteksi real-time",
@@ -371,6 +377,7 @@ class ObjectRecognitionApp:
 
         ret, frame = self.cap.read()
         if ret:
+            raw = frame.copy()  # disalin sebelum inferensi agar snapshot mentah bebas dari bbox/HUD
             task = self.cam_task_var.get()
             detector = self.rps_yolo if task == "rps" else self.cards_yolo
             detector.conf_threshold = float(self.cam_conf_var.get())
@@ -386,6 +393,7 @@ class ObjectRecognitionApp:
             cv2.putText(annotated, hud, (12, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2, cv2.LINE_AA)
 
             self.last_webcam_frame = annotated
+            self.last_webcam_raw = raw
             self.lbl_cam_status.config(text=f"Status: Aktif | {hud}")
             self._display_bgr_on_label(annotated, self.lbl_cam_feed, max_w=960, max_h=540)
 
@@ -395,11 +403,17 @@ class ObjectRecognitionApp:
         if self.last_webcam_frame is None:
             messagebox.showinfo("Info", "Belum ada frame kamera yang ditangkap.")
             return
-        out_dir = Path("custom_test")
-        out_dir.mkdir(exist_ok=True)
+        task = self.cam_task_var.get()
+        out_dir = Path("custom_test") / "realtime" / task
+        out_dir.mkdir(parents=True, exist_ok=True)
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        out_path = out_dir / f"realtime_{self.cam_task_var.get()}_{ts}.png"
+        # nama kondisi dibersihkan supaya aman sebagai nama file
+        cond = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in self.cam_cond_var.get().strip()) or "normal"
+        out_path = out_dir / f"realtime_{task}_{cond}_{ts}.png"
         cv2.imwrite(str(out_path), self.last_webcam_frame)
+        # versi mentah (_raw) bisa dipindah ke custom_test/<task>/<label>/ untuk diuji juga dengan metode klasik
+        if self.last_webcam_raw is not None:
+            cv2.imwrite(str(out_dir / f"realtime_{task}_{cond}_{ts}_raw.png"), self.last_webcam_raw)
         messagebox.showinfo("Snapshot Tersimpan", f"Frame real-time disimpan ke:\n{out_path}")
 
     def _on_close(self):

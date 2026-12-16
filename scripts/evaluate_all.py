@@ -164,6 +164,21 @@ def compute_metrics(rows: list[dict], classes: list[str]) -> dict:
     }
 
 
+def per_condition(rows: list[dict], classes: list[str]) -> list[dict]:
+    # khusus citra mandiri: kondisi diambil dari awalan nama file "<kondisi>__<nama>.jpg"
+    # (dibuat scripts/make_custom_variants.py); file tanpa awalan masuk kondisi "lainnya"
+    groups: dict[str, list[dict]] = {}
+    for r in rows:
+        cond = r["filename"].split("__", 1)[0] if "__" in r["filename"] else "lainnya"
+        groups.setdefault(cond, []).append(r)
+    out = []
+    for cond, g in groups.items():
+        m = compute_metrics(g, classes)
+        out.append({"kondisi": cond, "n_images": m["n_images"], "accuracy": round(m["accuracy"], 4),
+                    "macro_f1": round(m["macro_f1"], 4), "n_no_detection": m["n_no_detection"]})
+    return out
+
+
 def plot_confusion(rows: list[dict], classes: list[str], title: str, out_path: Path):
     y_true = [r["ground_truth"] for r in rows]
     y_pred = [r["prediction"] for r in rows]
@@ -275,6 +290,13 @@ def main():
                 m.update(yolo_map_on_test(task, yolo_cfg[task]))
                 m["conf_threshold"] = yolo_cfg[task]["conf_threshold"]
                 m["iou_threshold"] = yolo_cfg[task]["iou_threshold"]
+
+            if args.source == "custom":
+                cond_rows = per_condition(rows, classes)
+                write_csv(out_root / f"kondisi_{name}.csv", cond_rows)
+                for c in cond_rows:
+                    print(f"  {c['kondisi']:<10} n={c['n_images']:<4} acc={c['accuracy']:.3f} "
+                          f"f1={c['macro_f1']:.3f} gagal_deteksi={c['n_no_detection']}")
 
             summary.append({"task": task, "method": method, **m})
             print(f"accuracy={m['accuracy']:.4f} macro_f1={m['macro_f1']:.4f} "

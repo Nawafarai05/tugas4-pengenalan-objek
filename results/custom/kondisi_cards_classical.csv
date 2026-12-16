@@ -1,0 +1,9 @@
+kondisi,n_images,accuracy,macro_f1,n_no_detection
+asli,52,0.9808,0.9744,0
+blur,52,0.7885,0.7212,0
+derau,52,0.8654,0.8205,0
+gelap,52,0.0385,0.0115,0
+jauh,52,0.8462,0.7981,0
+oklusi,52,0.1154,0.0686,0
+rotasi30,52,0.9808,0.9744,0
+terang,52,0.8269,0.7724,0

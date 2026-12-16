@@ -1,0 +1,55 @@
+{
+  "source": "custom",
+  "device": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "python": "3.11.9",
+    "torch_cuda": null
+  },
+  "results": [
+    {
+      "task": "rps",
+      "method": "classical",
+      "n_images": 552,
+      "accuracy": 0.6177536231884058,
+      "macro_f1": 0.617535051844715,
+      "n_wrong": 211,
+      "n_no_detection": 0,
+      "mean_time_ms": 1122.7877989130434,
+      "median_time_ms": 1084.0149999999999
+    },
+    {
+      "task": "rps",
+      "method": "yolo",
+      "n_images": 552,
+      "accuracy": 0.7463768115942029,
+      "macro_f1": 0.805412656284028,
+      "n_wrong": 140,
+      "n_no_detection": 81,
+      "mean_time_ms": 17.72467572463768,
+      "median_time_ms": 17.4865
+    },
+    {
+      "task": "cards",
+      "method": "classical",
+      "n_images": 416,
+      "accuracy": 0.6802884615384616,
+      "macro_f1": 0.6888063967974298,
+      "n_wrong": 133,
+      "n_no_detection": 0,
+      "mean_time_ms": 57.764810096153845,
+      "median_time_ms": 52.5795
+    },
+    {
+      "task": "cards",
+      "method": "yolo",
+      "n_images": 416,
+      "accuracy": 0.84375,
+      "macro_f1": 0.859364378377834,
+      "n_wrong": 65,
+      "n_no_detection": 16,
+      "mean_time_ms": 22.351016826923075,
+      "median_time_ms": 23.609499999999997
+    }
+  ]
+}
