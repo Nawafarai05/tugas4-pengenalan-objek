@@ -130,7 +130,13 @@ def main():
     print(f"Verifier selesai ({time.perf_counter()-t0:.0f} dtk)")
 
     ARTIFACT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"detector": detector, "verifier": verifier, "gesture": gesture, "top_k": TOP_K}, ARTIFACT_PATH)
+    # Support vector RBF disimpan float32 + kompresi supaya artefak < 100 MB (batas file GitHub);
+    # ClassicalRPSRecognizer mengembalikannya ke float64 saat dimuat
+    for svc_pipe in (verifier, gesture):
+        svc_pipe[-1].support_vectors_ = svc_pipe[-1].support_vectors_.astype(np.float32)
+    joblib.dump({"detector": detector, "verifier": verifier, "gesture": gesture, "top_k": TOP_K}, ARTIFACT_PATH, compress=3)
+    for svc_pipe in (verifier, gesture):
+        svc_pipe[-1].support_vectors_ = svc_pipe[-1].support_vectors_.astype(np.float64)
     print(f"Model disimpan ke {ARTIFACT_PATH}")
 
     # evaluasi pada validation set (pemilihan metode/parameter hanya berdasarkan valid)

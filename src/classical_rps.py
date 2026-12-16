@@ -118,6 +118,10 @@ class ClassicalRPSRecognizer:
         self.models = None
         if self.artifact_path.exists():
             self.models = joblib.load(self.artifact_path)
+            # Artefak menyimpan support vector RBF sebagai float32 (hemat ukuran); libsvm butuh float64
+            for key in ("verifier", "gesture"):
+                svc = self.models[key][-1]
+                svc.support_vectors_ = np.asarray(svc.support_vectors_, dtype=np.float64)
 
     def predict(self, image_bgr: np.ndarray, build_visuals: bool = False) -> dict:
         if self.models is None:
