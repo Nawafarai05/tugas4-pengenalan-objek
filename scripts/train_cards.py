@@ -14,6 +14,7 @@ from src.classical_cards import (
     ClassicalCardRecognizer,
     card_feature_views,
     find_card_quad,
+    normalize_brightness,
     warp_card,
 )
 
@@ -39,7 +40,8 @@ def main():
         if not lbl_path.exists():
             continue
         label = parse_card_class(lbl_path)
-        img = cv2.imread(str(img_path))
+        # normalisasi kecerahan yang sama dengan inferensi (ClassicalCardRecognizer.predict)
+        img = normalize_brightness(cv2.imread(str(img_path)))
         quad, found = find_card_quad(img)
         n_not_found += not found
         # kedua orientasi (pojok kiri atas & kanan bawah) dipakai sebagai sampel latih

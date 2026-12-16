@@ -12,6 +12,20 @@ WARP_W, WARP_H = 200, 280   # rasio kartu remi standar 2.5 x 3.5 (0.714)
 CARD_AR = WARP_W / WARP_H
 CORNER = (slice(0, 72), slice(0, 40))  # area indeks rank + suit di pojok kiri atas hasil warp
 
+# === NORMALISASI KECERAHAN ===
+
+WHITE_TARGET = 255.0  # dipilih dari perbandingan di validation set (150/200/230/255 -> 255 terbaik)
+
+def normalize_brightness(bgr_img: np.ndarray) -> np.ndarray:
+    # ambang segmentasi kartu bersifat absolut (min kanal BGR > 130), jadi pada citra gelap kertas putih
+    # tidak lolos. Citra diregangkan linear agar area paling terang (persentil 99,5 dari min kanal,
+    # biasanya margin putih kartu) menjadi WHITE_TARGET. Saturasi HSV tidak berubah oleh penskalaan ini.
+    ref = float(np.percentile(bgr_img.min(axis=2), 99.5))
+    alpha = min(4.0, WHITE_TARGET/max(ref, 1.0))  # dibatasi 4x supaya derau citra sangat gelap tidak meledak
+    if alpha <= 1.0:
+        return bgr_img
+    return cv2.convertScaleAbs(bgr_img, alpha=alpha, beta=0)
+
 # === DETEKSI & KOREKSI ORIENTASI KARTU ===
 
 def order_clockwise(pts: np.ndarray) -> np.ndarray:
@@ -139,8 +153,10 @@ class ClassicalCardRecognizer:
         if self.model is None:
             raise FileNotFoundError(f"Artefak classifier kartu belum ditemukan di {self.artifact_path}")
 
-        quad, found = find_card_quad(image_bgr)
-        warped = warp_card(image_bgr, quad)
+        # normalisasi dulu, lalu segmentasi + warp dari citra ternormalisasi (sama dengan saat pelatihan)
+        norm_bgr = normalize_brightness(image_bgr)
+        quad, found = find_card_quad(norm_bgr)
+        warped = warp_card(norm_bgr, quad)
 
         # skor SVM dari kedua orientasi dijumlahkan, lalu diambil kelas dengan skor tertinggi
         scores = self.model.decision_function(np.array(card_feature_views(warped))).sum(axis=0)
@@ -156,7 +172,8 @@ class ClassicalCardRecognizer:
 
         intermediate_img = None
         if build_visuals:
-            intermediate_img = self._build_visuals(image_bgr, quad, warped, label, found)
+            # panel kontur digambar di citra ternormalisasi agar langkah normalisasi terlihat di GUI
+            intermediate_img = self._build_visuals(norm_bgr, quad, warped, label, found)
 
         return {
             "label": label,

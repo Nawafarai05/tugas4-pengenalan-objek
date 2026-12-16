@@ -15,8 +15,8 @@
       "macro_f1": 0.617535051844715,
       "n_wrong": 211,
       "n_no_detection": 0,
-      "mean_time_ms": 1122.7877989130434,
-      "median_time_ms": 1084.0149999999999
+      "mean_time_ms": 1212.8918913043478,
+      "median_time_ms": 1151.2445
     },
     {
       "task": "rps",
@@ -26,19 +26,19 @@
       "macro_f1": 0.805412656284028,
       "n_wrong": 140,
       "n_no_detection": 81,
-      "mean_time_ms": 17.72467572463768,
-      "median_time_ms": 17.4865
+      "mean_time_ms": 17.542625,
+      "median_time_ms": 17.514499999999998
     },
     {
       "task": "cards",
       "method": "classical",
       "n_images": 416,
-      "accuracy": 0.6802884615384616,
-      "macro_f1": 0.6888063967974298,
-      "n_wrong": 133,
+      "accuracy": 0.8028846153846154,
+      "macro_f1": 0.8075977482666572,
+      "n_wrong": 82,
       "n_no_detection": 0,
-      "mean_time_ms": 57.764810096153845,
-      "median_time_ms": 52.5795
+      "mean_time_ms": 58.89434615384615,
+      "median_time_ms": 54.837
     },
     {
       "task": "cards",
@@ -48,8 +48,8 @@
       "macro_f1": 0.859364378377834,
       "n_wrong": 65,
       "n_no_detection": 16,
-      "mean_time_ms": 22.351016826923075,
-      "median_time_ms": 23.609499999999997
+      "mean_time_ms": 20.708079326923077,
+      "median_time_ms": 20.5155
     }
   ]
 }
