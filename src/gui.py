@@ -49,8 +49,11 @@ class ObjectRecognitionApp:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("IF4073 Tugas 4 - Pengenalan Objek (Metode Klasik & YOLO)")
-        self.root.geometry("1260x760")
-        self.root.minsize(1100, 680)
+        # Skala layar (1.0 = 96 DPI) supaya ukuran jendela ikut membesar di layar HiDPI
+        self.ui_scale = max(1.0, root.winfo_fpixels("1i") / 96.0)
+        s = self.ui_scale
+        self.root.geometry(f"{int(1260 * s)}x{int(760 * s)}")
+        self.root.minsize(int(1100 * s), int(680 * s))
 
         self.current_bgr: np.ndarray | None = None
         self.last_composite_bgr: np.ndarray | None = None
@@ -168,9 +171,10 @@ class ObjectRecognitionApp:
         # 3 Panel Visualisasi
         vis_frame = ttk.Frame(self.tab_image)
         vis_frame.pack(fill=tk.BOTH, expand=True, padx=8, pady=6)
-        vis_frame.columnconfigure(0, weight=1)
-        vis_frame.columnconfigure(1, weight=1)
-        vis_frame.columnconfigure(2, weight=1)
+        # uniform: lebar ketiga panel tetap sama walau ukuran citranya berbeda
+        vis_frame.columnconfigure(0, weight=1, uniform="vis")
+        vis_frame.columnconfigure(1, weight=1, uniform="vis")
+        vis_frame.columnconfigure(2, weight=1, uniform="vis")
         vis_frame.rowconfigure(0, weight=1)
 
         self.panel_orig = self._create_image_panel(vis_frame, "1. Citra Masukan", 0)
@@ -209,6 +213,11 @@ class ObjectRecognitionApp:
         self._run_inference()
 
     def _display_bgr_on_label(self, bgr_img: np.ndarray, widget: ttk.Label, max_w: int = 385, max_h: int = 470):
+        # Ikuti ukuran panel yang sebenarnya (kalau sudah tampil), fallback ke ukuran default x skala layar
+        self.root.update_idletasks()
+        cur_w, cur_h = widget.winfo_width(), widget.winfo_height()
+        max_w = cur_w - 8 if cur_w > 50 else int(max_w * self.ui_scale)
+        max_h = cur_h - 8 if cur_h > 50 else int(max_h * self.ui_scale)
         rgb = cv2.cvtColor(bgr_img, cv2.COLOR_BGR2RGB)
         h, w = rgb.shape[:2]
         scale = min(max_w / max(1, w), max_h / max(1, h))
@@ -398,7 +407,18 @@ class ObjectRecognitionApp:
         self.root.destroy()
 
 
+def enable_dpi_awareness():
+    # Tanpa ini Windows meregangkan jendela di layar HiDPI sehingga teks dan citra buram
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except (AttributeError, OSError):
+            pass
+
+
 def main():
+    enable_dpi_awareness()
     root = tk.Tk()
     ObjectRecognitionApp(root)
     root.mainloop()
